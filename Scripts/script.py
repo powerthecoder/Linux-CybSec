@@ -20,6 +20,9 @@
 # GitHub: https://github.com/powerthecoder/Linux-CybSec
 
 import os
+import re
+import subprocess
+import sys
 import time
 
 def InstallAll():
@@ -68,7 +71,11 @@ def InstallAll():
     ufw_ports = input("Enter ports you want opened (123,456,789): ")
     ufw_port_list = ufw_ports.split(",")
     for port in ufw_port_list:
-        os.system(f"ufw allow {port}")
+        port = port.strip()
+        if not port.isdigit() or not (1 <= int(port) <= 65535):
+            print(f"Skipping invalid port: {port!r}")
+            continue
+        subprocess.run(["ufw", "allow", port], check=False)
         time.sleep(1)
     os.system("systemctl stop ufw")
     os.system("systemctl start ufw")
@@ -174,9 +181,12 @@ def InstallAll():
         yes_or_no = input("Please type 'understand' if you understand the prompt: ")
         if (yes_or_no == "understand"):
             time.sleep(2)
-            username = input("Please enter new username: ")
-            os.system(f"useradd {username}")
-            os.system(f"usermod -aG sudo {username}")
+            username = input("Please enter new username: ").strip()
+            if not re.fullmatch(r"[a-z_][a-z0-9_-]*", username):
+                print("Invalid username (lowercase letters, digits, _ and - only). Try again.")
+                continue
+            subprocess.run(["useradd", username], check=False)
+            subprocess.run(["usermod", "-aG", "sudo", username], check=False)
             print("\n"*5)
             print(f"### NEW USER {username} HAS BEEN CREATED ###")
             print("When you log out please make sure to log in with this new user")
@@ -193,4 +203,6 @@ def InstallAll():
 
 
 if __name__ == "__main__":
+    if os.geteuid() != 0:
+        sys.exit("This script changes system config - run it as root (sudo).")
     InstallAll()
